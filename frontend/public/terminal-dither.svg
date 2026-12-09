@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 480" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <!-- Cumulative thresholds of a 4x4 Bayer matrix. -->
+    <path id="b1" d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    <path id="b2" d="M2 0h1v1H2zM0 2h1v1H0z"/>
+    <path id="b3" d="M1 1h1v1H1zM3 3h1v1H3z"/>
+    <path id="b4" d="M3 1h1v1H3zM1 3h1v1H1z"/>
+    <pattern id="p1" width="4" height="4" patternUnits="userSpaceOnUse"><use href="#b1" fill="#1c1c1c"/></pattern>
+    <pattern id="p2" href="#p1"><g fill="#1c1c1c"><use href="#b1"/><use href="#b2"/></g></pattern>
+    <pattern id="p3" href="#p1"><g fill="#1c1c1c"><use href="#b1"/><use href="#b2"/><use href="#b3"/></g></pattern>
+    <pattern id="p4" href="#p1"><g fill="#1c1c1c"><use href="#b1"/><use href="#b2"/><use href="#b3"/><use href="#b4"/></g></pattern>
+    <pattern id="p5" href="#p1">
+      <g fill="#1c1c1c"><use href="#b1"/><use href="#b2"/><use href="#b3"/><use href="#b4"/>
+        <path d="M1 0h1v1H1zM3 2h1v1H3zM3 0h1v1H3zM1 2h1v1H1z"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="800" height="480" fill="#0a0a0a"/>
+  <ellipse cx="400" cy="240" rx="391" ry="235" fill="url(#p1)"/>
+  <ellipse cx="400" cy="240" rx="345" ry="204" fill="url(#p2)"/>
+  <ellipse cx="400" cy="240" rx="294" ry="170" fill="url(#p3)"/>
+  <ellipse cx="400" cy="240" rx="228" ry="133" fill="url(#p4)"/>
+  <ellipse cx="400" cy="240" rx="156" ry="94" fill="url(#p5)"/>
+  <ellipse cx="400" cy="240" rx="72" ry="47" fill="#1c1c1c"/>
+</svg>

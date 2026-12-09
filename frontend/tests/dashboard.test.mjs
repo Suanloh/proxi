@@ -136,6 +136,32 @@ test('dashboard renders backend data, forwards filters and approval reviews, and
   await context.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=')[1], url: origin }]);
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
+  await page.goto(origin);
+  const workspace = page.getByRole('region', {name: 'Where should we start?'});
+  await workspace.getByText('Composer preview only.', {exact: false}).waitFor();
+  assert.equal(await workspace.getByRole('textbox').count(), 0);
+  assert.equal(await workspace.getByRole('list', {name: 'Workspace shortcuts'}).getByRole('link').count(), 3);
+  const dither = await workspace.evaluate(async (element) => {
+    const image = new Image();
+    image.src = getComputedStyle(element).backgroundImage.match(/url\("(.*)"\)/)[1];
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 480;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0, 800, 480);
+    return [0, 80, 240, 398].map((x) => {
+      const pixels = ctx.getImageData(x, 240, 4, 4).data;
+      return [...pixels].filter((value, index) => index % 4 === 0 && value === 28).length;
+    });
+  });
+  assert.ok(dither[0] === 0 && dither.every((count, i) => i === 0 || count > dither[i - 1]) && dither[3] === 16, dither.join(', '));
+  await page.setViewportSize({width: 390, height: 844});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  await workspace.getByRole('link', {name: 'Manage agents and sessions'}).click();
+  await page.waitForURL(`${origin}/agents`);
+  await page.setViewportSize({width: 1280, height: 720});
+
   state = 'NONE';
   await page.goto(`${origin}/approvals`);
   await page.getByText('No requests awaiting review.').waitFor();

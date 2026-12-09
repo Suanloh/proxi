@@ -7,6 +7,7 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--surface);
@@ -46,11 +47,52 @@
 
 @layer base {
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-mono text-foreground;
+    accent-color: var(--primary);
   }
 
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
+  }
+}
+
+.terminal-hero {
+  --ring: var(--terminal-white);
+  background: var(--terminal-black) url("/terminal-dither.svg") center / 100% 100% no-repeat;
+  color: var(--terminal-white);
+}
+
+.terminal-composer {
+  position: relative;
+  isolation: isolate;
+}
+
+.terminal-composer::before,
+.terminal-hover:hover:not([aria-current="page"]) {
+  background-color: var(--terminal-charcoal);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Cpath fill='%23737373' d='M0 0h1v1H0zM2 2h1v1H2z'/%3E%3C/svg%3E");
+}
+
+.terminal-composer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4px;
+  border-radius: inherit;
+}
+
+.terminal-hover:hover:not([aria-current="page"]) {
+  color: var(--terminal-white);
+  border-color: var(--terminal-grey);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .terminal-cursor {
+    animation: terminal-blink 1.2s step-end 3;
+  }
+
+  @keyframes terminal-blink {
+    50% { visibility: hidden; }
   }
 }
