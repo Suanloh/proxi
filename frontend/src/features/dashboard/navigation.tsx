@@ -15,7 +15,7 @@ export function Navigation() {
   return <nav aria-label="Control plane" className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
     {links.map(([href, label, number]) => {
       const active = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
-      return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex items-center gap-2 rounded-md border px-2.5 py-2 text-sm ${active ? "border-primary/30 bg-accent font-medium text-accent-foreground" : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"}`}><span aria-hidden className="font-mono text-[10px] opacity-70">{number}</span>{label}</Link>;
+      return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`terminal-hover flex items-center gap-2 rounded-md border px-2.5 py-2 text-sm ${active ? "border-primary bg-primary font-medium text-primary-foreground" : "border-transparent"}`}><span aria-hidden className="text-xs">[{number}]</span>{label}</Link>;
     })}
   </nav>;
 }
