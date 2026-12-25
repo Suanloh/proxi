@@ -34,14 +34,14 @@ from .infra.repos.sqlalchemy import agent_repository, mutable_repository, policy
 from .infra.repos.trust import SqlTrustHistory
 from .integrations.browser.playwright import PlaywrightBrowser
 from .integrations.local_agent.catalog import LocalCatalogAdapter
-from .integrations.mcp.gateway import McpCatalogGateway
+from .integrations.mcp.gateway import McpCatalogGateway, McpFlightGateway
 from .logging_config import configure_logging
 from .models.records import AgentSession, Capability, Credential, IntentInterpretation, Task, User
 from .svcs.access import AgentAccessService
 from .svcs.approvals import ActionApprovals
 from .svcs.authz import AuthorizationEngine
 from .svcs.identity import AgentIdentityService
-from .svcs.integrations import LOCAL_CATALOG, MCP_CATALOG, IntegrationRegistry
+from .svcs.integrations import LOCAL_CATALOG, MCP_CATALOG, MCP_FLIGHT, IntegrationRegistry
 from .svcs.intent import IntentInterpreter, IntentReview
 from .svcs.monitoring import EventQuery, event_bus
 from .svcs.policies import PolicyManagement
@@ -225,11 +225,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ), prefix="/api/v1")
     integrations = IntegrationRegistry()
     integrations.register(MCP_CATALOG, McpCatalogGateway())
+    integrations.register(MCP_FLIGHT, McpFlightGateway())
     integrations.register(LOCAL_CATALOG, LocalCatalogAdapter())
     if settings.mcp_catalog_enabled:
         integrations.enable(MCP_CATALOG)
     if settings.local_catalog_enabled:
         integrations.enable(LOCAL_CATALOG)
+    if settings.mcp_flight_demo_enabled:
+        integrations.enable(MCP_FLIGHT)
     app.state.integrations = integrations
     app.include_router(create_integration_router(integrations, codec, authorization_check_transaction,
                                                  record_credential_denial), prefix="/api/v1")

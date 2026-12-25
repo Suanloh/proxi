@@ -2,6 +2,12 @@
 
 Append entries in prompt execution order. Dates below use local time; historical entries distinguish the first commit evidence from the original session date when it is unknown.
 
+## Flight chat follow-up
+
+Added bounded home chat, separate local sign-in, a pending-policy provisioning command, and an opt-in MCP flight simulation. The result requires separate policy activation and action review, then an exact retry through authorization. [Runbook](../docs/DEVELOPMENT.md#flight-chat-demo) and [verification](TEST_LOG.md#flight-chat-verification) are available. No change to Prompt 16 acceptance.
+
+The Windows launcher now provisions a disposable loopback stack and forwards the binding without editing env files. Its live check passed from sign-in through approved MCP dispatch. The frontend smoke also passed for the ASCII navigation tooltips and theme-aware chat.
+
 ## Prompt 00 — Master project instructions
 
 - **Date:** Original session date not recorded; first committed evidence is November 22, 2026 (`010dbbb`, which also contains Prompt 01).

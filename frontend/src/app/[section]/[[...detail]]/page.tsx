@@ -1,6 +1,5 @@
-import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { ownerCookie } from "@/lib/api";
+import { hasOwnerSession } from "@/lib/api";
 import type { Query } from "@/lib/contracts";
 import { identifier, queryValue } from "@/lib/validation";
 import { AgentPage, Agents, TrustPage } from "@/features/dashboard/agents";
@@ -35,7 +34,7 @@ export default async function SectionPage({params, searchParams}: {params: Promi
   if (detail.length) {
     try { id = identifier(detail[0]); } catch { notFound(); }
   }
-  if (!(await cookies()).has(ownerCookie)) redirect("/");
+  if (!(await hasOwnerSession())) redirect("/");
   const query = await searchParams;
   const content = {
     agents: id ? <AgentPage id={id} /> : <Agents />,

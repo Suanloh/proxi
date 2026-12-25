@@ -1,6 +1,6 @@
 # PROXI UI guidelines
 
-The signed-in home uses a conversational terminal layout: a persistent tools rail on desktop, a centered composer preview, and shortcuts to existing dashboard screens. The preview does not take input or submit requests. The Security overview remains below it. In operational views, show which agent requested what, the exact scope, the backend's decision, and what happened next.
+The signed-in home uses a conversational terminal layout: a persistent tools rail on desktop, a bounded flight simulation composer, and shortcuts to existing dashboard screens. The Security overview remains below it. Show the exact itinerary while review is pending, the backend's outcome after resume, and distinguish simulation from real booking or payment.
 
 | Area | Convention |
 | --- | --- |

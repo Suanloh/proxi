@@ -47,7 +47,7 @@ from app.svcs.authz import AuthorizationEngine
 from app.svcs.enforcement import EnforcementController, EnforcementResult
 from app.svcs.identity import AgentIdentityService, AgentNotFound
 from app.svcs.intent import IntentFailure, IntentFailureCode, IntentReview
-from app.svcs.integrations import LOCAL_CATALOG, MCP_CATALOG
+from app.svcs.integrations import LOCAL_CATALOG, MCP_CATALOG, MCP_FLIGHT
 from app.svcs.monitoring import EventQuery, event_bus
 from app.svcs.policies import PolicyManagement
 from app.svcs.trust import DynamicTrust
@@ -801,9 +801,11 @@ def seed_authorization_policy(db: Database, case: AuthorizationCase, *, rule: st
         return policy.id
 
 
-@pytest.mark.parametrize("scenario", ["allow", "deny", "scope", "missing", "expired", "hold", "failure", "local"])
+@pytest.mark.parametrize("scenario", ["allow", "deny", "scope", "missing", "expired", "hold", "failure", "local",
+                                      "flight-approve", "flight-reject", "flight-revoke"])
 def test_controlled_tool_gateway(migrated: Database, monkeypatch: pytest.MonkeyPatch, scenario: str) -> None:
-    spec = LOCAL_CATALOG if scenario == "local" else MCP_CATALOG
+    flight = scenario.startswith("flight-")
+    spec = MCP_FLIGHT if flight else LOCAL_CATALOG if scenario == "local" else MCP_CATALOG
     resource = "catalog:unregistered" if scenario == "scope" else spec.resource
     key, owner_token = SecretStr(token_hex(32)), token_hex(32)
     calls: list[str] = []
@@ -821,7 +823,7 @@ def test_controlled_tool_gateway(migrated: Database, monkeypatch: pytest.MonkeyP
         owner = users.add(r.User(email="catalog@example.test"))
         identity = AgentIdentityService(agent_repository(session), users)
         agent = identity.register(owner.id, "Catalog reader", spec.kind)
-        task = repository(session, r.Task).add(r.Task(agent_id=agent.id, objective="Read the demo catalog"))
+        task = repository(session, r.Task).add(r.Task(agent_id=agent.id, objective="Run the fixed demo tool"))
         proposal = repository(session, r.IntentInterpretation).add(r.IntentInterpretation(
             task_id=task.id, interpreter="test", summary=task.objective,
         ))
@@ -843,7 +845,7 @@ def test_controlled_tool_gateway(migrated: Database, monkeypatch: pytest.MonkeyP
     settings = Settings(env="testing", test_database_url=SecretStr(url.render_as_string(hide_password=False)),
                         credential_signing_key=key, dev_identity_owner_id=owner.id,
                         dev_identity_token=SecretStr(owner_token), mcp_catalog_enabled=scenario != "allow",
-                        local_catalog_enabled=True)
+                        local_catalog_enabled=True, mcp_flight_demo_enabled=flight)
     app = create_app(settings)
     path = f"/api/v1{spec.path}"
     headers = {"Authorization": f"Bearer {token}"}
@@ -895,20 +897,36 @@ def test_controlled_tool_gateway(migrated: Database, monkeypatch: pytest.MonkeyP
             assert audit(response) >= {"ActionAllowed", "IntegrationError"}
             assert "ActionExecuted" not in audit(response) and calls == [resource]
             return
-        if scenario == "hold":
+        if scenario == "hold" or flight:
             assert response.status_code == 200 and response.json()["decision"]["outcome"] == "HOLD"
-            assert not response.json()["executed"] and not calls
+            assert not response.json()["executed"] and response.json()["result"] is None and not calls
+            assert "ActionExecuted" not in audit(response)
             approval = response.json()["approval_id"]
+            if flight:
+                assert submit().json()["decision"]["outcome"] == "HOLD"
+                assert client.post(f"/api/v1/approvals/{approval}/approve", headers=headers).status_code == 401
+            if scenario == "flight-reject":
+                assert client.post(f"/api/v1/approvals/{approval}/reject", headers=owner_headers).status_code == 200
+                blocked(submit(), Reason.APPROVAL_INVALID)
+                return
             assert client.post(f"/api/v1/approvals/{approval}/approve", headers=owner_headers).status_code == 200
+            if scenario == "flight-revoke":
+                revoke = f"/api/v1/agents/{agent.id}/sessions/{bound.id}/revoke"
+                assert client.post(revoke, headers=owner_headers).status_code == 200
+                blocked(submit(), Reason.SESSION_REVOKED)
+                return
             response = submit()
 
         assert response.status_code == 200 and response.json()["executed"]
-        assert response.json()["result"] == {"entry": "proxi", "category": "demo"}
+        assert response.json()["result"] == (
+            {"status": "simulated", "flight": "PX 172", "origin": "KUL", "destination": "NRT", "fare_myr": 1290}
+            if flight else {"entry": "proxi", "category": "demo"}
+        )
         assert audit(response) >= {"ActionAllowed", "ActionExecuted"}
         assert calls == ([resource] if spec == MCP_CATALOG else [])
-        if scenario == "hold":
+        if scenario == "hold" or flight:
             blocked(submit(), Reason.APPROVAL_INVALID)
-            assert calls == [resource]
+            assert calls == ([] if flight else [resource])
         if scenario == "allow":
             registry.disable(spec)
             assert not registry.inspect(spec).enabled

@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { operate, signIn, type Operation } from "./actions";
 
 export function OperationForm({operation, id = "", secondary = "", label, children, confirmation}: {operation: Operation; id?: string; secondary?: string; label: string; children?: ReactNode; confirmation?: string}) {
@@ -27,8 +26,9 @@ export function OperationForm({operation, id = "", secondary = "", label, childr
 export function SignInForm() {
   const [result, submit, pending] = useActionState(signIn, null);
   return <form action={submit} className="space-y-4">
-    <label className="field">Owner bearer token<Input type="password" name="token" required maxLength={2048} autoComplete="off" spellCheck={false} /></label>
-    <Button disabled={pending}>{pending ? "Verifying…" : "Sign in"}</Button>
+    <p className="text-sm text-muted-foreground">Use the owner account configured on this machine.</p>
+    <label className="grid gap-2 text-sm">Local sign-in code<input type="password" name="code" className="control" required maxLength={64} autoComplete="current-password" /></label>
+    <Button disabled={pending}>{pending ? "Verifying…" : "Sign in locally"}</Button>
     {result && <p role="alert" className="text-sm text-destructive">{result.message}</p>}
   </form>;
 }

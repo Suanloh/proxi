@@ -6,12 +6,14 @@ import { OperationForm } from "./controls";
 import { AgentLink, Data, Facts, Id, Panel, Records, Stamp, Status, Values } from "./shared";
 
 export function Approvals({id, query}: {id?: string; query: Query}) {
+  const returnToFlight = queryValue(query, "returnTo") === "flight";
   if (id) return <>
     <Link href="/approvals" className="data-link text-sm">← Approval centre</Link>
+    {returnToFlight && <Link href="/" className="data-link text-sm">Return to flight chat</Link>}
     <Data load={() => api<Approval>(`approvals/${id}`)}>{(item) => <Panel title="Action request">
       <Facts items={[["Request ID", item.id], ["Agent", <AgentLink key="agent" id={item.request.agent_id} />], ["Action", item.request.action], ["Target resource", item.request.resource], ["Reason", item.reason], ["Policy version IDs", <Values key="policy" values={item.policy_version_ids} />], ["Session", item.request.session_id], ["Task", item.request.task_id], ["Status", <Status key="status" value={item.status} />], ["Expires (UTC)", <Stamp key="expiry" value={item.expires_at} />], ["Reviewed (UTC)", <Stamp key="review" value={item.reviewed_at} />], ["Reviewer", item.reviewed_by], ["Review outcome", item.review_outcome], ["Consumed (UTC)", <Stamp key="claim" value={item.consumed_at} />]]} />
       {item.status === "PENDING" && <div className="mt-4 space-y-3"><p className="text-sm text-muted-foreground">Approval does not run the action. A retry must pass backend revalidation before dispatch.</p><div className="flex flex-wrap gap-3">
-        <OperationForm operation="approve-action" id={id} label="Approve request" confirmation="Approve this exact action for backend revalidation on retry?" />
+        <OperationForm operation="approve-action" id={id} secondary={returnToFlight ? "flight" : undefined} label="Approve request" confirmation={returnToFlight ? "Approve this exact request and return to flight chat to retry the simulation?" : "Approve this exact action for backend revalidation on retry?"} />
         <OperationForm operation="reject-action" id={id} label="Reject request" confirmation="Reject this request?" />
       </div></div>}
     </Panel>}</Data>

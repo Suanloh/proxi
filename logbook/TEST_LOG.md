@@ -2,6 +2,14 @@
 
 Append one row per check. Use `PASS` only when execution confirms the expected result, `FAIL` when it does not, and `NOT RUN` when no result was obtained. Prompts 01 and 01.5 below preserve previously recorded executions; Prompt 02 did not rerun them. Exact historical commands are not reconstructed where the original record did not capture them.
 
+## Flight chat verification
+
+- Disposable loopback PostgreSQL 16: 12 focused MCP and authorization tests passed; full backend suite: 95 passed, no skips. Alembic upgrade and schema check passed.
+- Frontend production build passed; two tests passed (bounded parser and Chromium fixture smoke).
+- Live Chromium smoke against the production Next build and real FastAPI/PostgreSQL: provisioning returned a pending policy; owner sign-in and policy activation persisted; an action held without output, owner approval alone did not execute, and resume returned the fixed simulation. Backend tests also covered rejection, revocation and repeat submission after consumption. No hosted service was used.
+- Commands: [Flight chat runnable verification](../docs/DEVELOPMENT.md#runnable-verification). This does not verify the separate DeepSeek acceptance gate.
+- Launcher follow-up: `npm.cmd --prefix frontend run build` passed. `./scripts/flight-demo.ps1 -Check` passed one live Chromium test against a new PostgreSQL 16 instance with separate policy and action approvals, no output before resume, and the MCP result after resume. No demo container remained. `npm.cmd --prefix frontend test` passed the fixture smoke (hover, keyboard focus, light theme, mobile layout, and flight retry) and parser; the live test is skipped in this command and was run separately. Full backend suite and live DeepSeek were not rerun for this launcher/UI follow-up.
+
 ## Prompt 00
 
 | Test ID | Description | Expected result | Actual result | Status | Implementation / execution method | Follow-up action |

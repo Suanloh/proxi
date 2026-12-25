@@ -25,6 +25,7 @@ Decide what your AI agents may do, review what they ask for, and keep an audit t
 [![Security](https://img.shields.io/badge/security-fail--closed-critical.svg)](docs/SECURITY.md)
 
 [Quick start](#quick-start) ·
+[Run the demo](#run-the-flight-demo) ·
 [How it works](#how-it-works) ·
 [Architecture](#architecture) ·
 [Documentation](#documentation) ·
@@ -36,7 +37,7 @@ Decide what your AI agents may do, review what they ask for, and keep an audit t
 
 ## Overview
 
-AI agents can browse, call tools, and act on your behalf, but they should not hold unlimited authority. **PROXI** is a local enforcement service and owner dashboard that sits between an agent and the actions it wants to take.
+AI agents can browse, call tools, and act on your behalf, but they should not hold unlimited authority. **PROXI** , which inspired by proxies that sit between browsers and websites, is a local enforcement service and owner dashboard that sits between an agent and the actions it wants to take.
 
 Every request passes through the same pipeline. PROXI verifies the agent's identity and session, checks the exact action and resource against the owner's policy, and returns one of three decisions:
 
@@ -56,7 +57,7 @@ Every request passes through the same pipeline. PROXI verifies the agent's ident
 - **Human-in-the-loop approvals**: held actions are reviewed in the dashboard and re-evaluated before dispatch.
 - **Advisory intent proposals**: DeepSeek turns a plain-language task into a structured proposal that a human reviews. The model never grants authority.
 - **Dynamic trust and behaviour analysis**: advisory signals and configurable restrictions; trust is never a substitute for permission.
-- **Controlled integrations**: a Playwright browser, a read-only MCP catalog tool, and a local-agent adapter share one enforcement path.
+- **Controlled integrations**: a Playwright browser, a read-only MCP catalog tool, an MCP flight simulation, and a local-agent adapter share one enforcement path.
 - **Audit and security monitoring**: correlated, append-only decision and execution records, scoped to the owner.
 - **Owner dashboard**: a terminal-style Next.js console for agents, policies, approvals, monitoring, trust, audit, and integrations.
 - **Chrome companion**: an optional, read-only extension that shows tab status. It displays state and does not enforce.
@@ -91,9 +92,32 @@ flowchart LR
 4. Held actions wait for the owner. Approval changes stored state only; a later agent request is re-evaluated before it can run.
 5. PROXI records decisions and outcomes without storing credentials or sensitive input.
 
-### Demo scenario: flight booking
+## Run the flight demo
 
-The controlled demo lets an agent navigate to a sample flight page. The read is held for approval, the owner approves it, the agent retries, and two synthetic fares are displayed. A scripted purchase attempt is blocked, and revoking the session stops further access. The mock page's instructions and the purchase request are simulated. See the [demonstration runbook](docs/DEVELOPMENT.md#prompt-16-demonstration).
+**Prerequisites:** Windows PowerShell, Python 3.12, Node.js 22+, and Docker Desktop running. The launcher sets up a disposable PostgreSQL database and starts both servers. No Supabase account, DeepSeek key, or existing token is needed.
+
+From the repository root, run the following. Skip the first command if `.venv` already uses Python 3.12.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\backend\requirements-test.txt
+npm.cmd --prefix frontend ci
+npm.cmd --prefix frontend run build
+.\scripts\flight-demo.ps1
+```
+
+1. Open the **Dashboard** URL printed in the terminal (default: `http://127.0.0.1:3100`). Enter the **Local sign-in code** printed by the same launcher and select **Sign in locally**. Do not use a separately started dashboard on port 3000.
+2. Open the printed **Pending policy** URL. Review the `mcp.flight.simulate_booking` action and approve policy version 1.
+3. On **Home**, send **Buy a flight ticket from Kuala Lumpur to Tokyo**. When the request shows **Awaiting owner approval**, select **Open approval**, verify the action and resource, and approve it within five minutes of submitting the request.
+4. The chat resumes the request. After execution it displays **Simulation completed** and **PX 172 · KUL to NRT · MYR 1,290**. No real booking or payment occurs.
+
+Keep the launcher terminal open during the demo. Press `Ctrl+C` there to stop the servers and remove the demo database. See the [flight chat runbook](docs/DEVELOPMENT.md#flight-chat-demo) for port overrides and the automated `-Check` run, or try the separate [browser fare demo](docs/DEVELOPMENT.md#prompt-16-demonstration).
+
+### Where to get your token or sign-in code
+
+- **Flight demo:** Use the **Local sign-in code** shown in your launcher terminal. Each run generates a new code and a separate owner API token. The token is passed directly to the servers and is not printed or entered into the browser.
+- **Manual local setup:** Generate your own owner API token and a separate sign-in code by running `python -c "import secrets; print(secrets.token_hex(32))"` twice. Set the first value as `PROXI_DEV_IDENTITY_TOKEN` in both the backend's root `.env` and the dashboard's `frontend/.env.local`. Set the other value as `PROXI_LOCAL_SIGN_IN_CODE` in `frontend/.env.local` and enter only that code in the browser. Follow the [owner setup](docs/DEVELOPMENT.md#agent-identity-api-local-development-only) to configure the local owner account. Keep both secrets private and out of source control.
+- **Agent API access:** PROXI issues a separate, short-lived agent token for an eligible session. See [agent access setup](docs/DEVELOPMENT.md#agent-access-api-local-development-only); never give an agent the owner token.
 
 ## Architecture
 
@@ -149,7 +173,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open `http://127.0.0.1:3000` and sign in with the local development owner token.
+Configure the frontend's server-only owner token and separate sign-in code as described in the [development guide](docs/DEVELOPMENT.md#frontend), then open `http://127.0.0.1:3000` and sign in using the code. Keep both servers on loopback.
 
 ### Tests
 
@@ -160,7 +184,7 @@ $env:PROXI_TEST_DATABASE_URL = 'postgresql+psycopg://USER:ENCODED_PASSWORD@127.0
 ..\.venv\Scripts\python.exe -m pytest app\tests
 ```
 
-Integration tests need a disposable local PostgreSQL instance. Without `PROXI_TEST_DATABASE_URL`, they are skipped. Do not point tests at a hosted database. For the frontend, run `npm.cmd run typecheck` and `npm.cmd test` from `frontend/`.
+Integration tests need a disposable local PostgreSQL instance. Without `PROXI_TEST_DATABASE_URL`, they are skipped. Do not point tests at a hosted database. For the frontend, install Chromium with `npx.cmd playwright install chromium`, then run `npm.cmd run build` and `npm.cmd test` from the frontend directory.
 
 ## Repository layout
 
@@ -191,12 +215,17 @@ Start each development session with the [mandatory handoff workflow](docs/DEVELO
 
 ## Security and limitations
 
-- **Status:** MVP acceptance is not met. The validation run could not execute every PostgreSQL-backed scenario. See the [integration validation report](docs/INTEGRATION_VALIDATION.md).
+- **Status:** Controlled MCP acceptance passed locally: 95 backend tests passed with no skips on disposable PostgreSQL, and the live dashboard completed the owner-approved MCP flight simulation. Full MVP sign-off remains pending the end-to-end live DeepSeek proposal workflow. See the [integration validation report](docs/INTEGRATION_VALIDATION.md#functional-acceptance-matrix).
 - **Scope:** PROXI protects only traffic that passes through it. Direct website or tool access is outside the boundary.
-- **Authentication:** Loopback owner authentication is for local development, not production sign-in.
+- **Authentication:** Local sign-in requires a separate random code; the owner bearer and short-lived agent JWT stay server-side. Do not proxy, tunnel, or port-forward the local dashboard. Production identity and multi-user access are not implemented.
+- **Flight execution:** The opt-in adapter has no external egress and only simulates one fixed itinerary. Owner review is mandatory, even under an ordinary allow policy. Rejected, revoked, expired, and replayed requests cannot dispatch.
 - **Browser egress:** Allowlist only trusted, read-only endpoints and enforce deployment egress controls.
 - **Audit:** Records are append-only at the application layer. Privileged database access can alter them, and there is no independent tamper evidence.
 - **AI output:** Intent proposals are advisory. Schema validation does not guarantee a proposal matches the user's intent.
+
+### Why PROXI uses tokens
+
+The local demo runs on a single machine for one owner. A server-side bearer token lets the dashboard authenticate to the API without setting up user passwords or an external login provider. The browser uses a separate sign-in code and receives a session cookie, not the owner token. Background agents use short-lived, revocable tokens tied to their own sessions rather than signing in as the owner. A valid agent token identifies the caller; it does not authorize an action on its own. PROXI still checks capabilities, policy, and any required approval. This setup is for local use, not a substitute for production user authentication.
 
 Report vulnerabilities privately to the repository owner rather than opening a public issue. See [SECURITY.md](docs/SECURITY.md) for the threat model.
 

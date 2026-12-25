@@ -7,7 +7,7 @@
 - **Overall status:** `IN PROGRESS` — deterministic authorization, human review, guarded browser and catalog dispatch, and dynamic trust restrictions are available; no hosted rollout.
 - **Status vocabulary:** `NOT STARTED`, `IN PROGRESS`, `BLOCKED`, `TESTING`, `COMPLETE`. Use evidence rather than completion percentages.
 
-- **Prompt 16 validation:** `BLOCKED` for MVP acceptance. DeepSeek is the accepted intent provider; its live workflow was not verified. Backend regression without PostgreSQL: 37 passed, 52 skipped; frontend production build and fixture smoke passed. Workspace persistence, migrations, and critical guarded-dispatch cases were not re-run. See the [validation report](../docs/INTEGRATION_VALIDATION.md) and [test log](TEST_LOG.md#prompt-16).
+- **Prompt 16 validation:** Controlled MCP passed locally. The complete PostgreSQL-backed suite passed (95 tests, no skips), and the live dashboard verified owner-approved MCP dispatch. Full MVP acceptance remains `BLOCKED` until the live DeepSeek proposal workflow is verified end to end. See the [validation report](../docs/INTEGRATION_VALIDATION.md) and [test log](TEST_LOG.md#flight-chat-verification).
 - **Next:** Provision disposable PostgreSQL and verify the DeepSeek workflow during the live-stack rehearsal. Do not mark Prompt 16 complete on the basis of fixtures or liveness.
 
 ## Architecture layers
@@ -24,6 +24,8 @@
 
 ## Functionality and handoff
 
+- **Flight chat:** The opt-in [local flight simulation](../docs/DEVELOPMENT.md#flight-chat-demo) passed live browser verification against real FastAPI, disposable PostgreSQL, and the in-process MCP SDK. The local sign-in code is required; policy activation and action approval are separate. No external booking or payment. This is not Prompt 16 acceptance.
+- **Local launch:** The Windows launcher creates a fresh database and wires the flight binding automatically. Its `-Check` mode passed on the live stack; the fixture smoke passed for the ASCII sidebar and light-mode chat.
 - **Working:** FastAPI liveness at `GET /api/v1/health`; the dashboard builds and renders all major screens against a loopback API fixture. See [verification](TEST_LOG.md) and [local run commands](../docs/DEVELOPMENT.md). Liveness does not establish readiness or protection.
 - **Dashboard verification:** Focused tests passed against disposable PostgreSQL, including the browser renderer test that failed in an earlier run for an unknown reason. The user confirmed approval and session persistence through the live dashboard. See the [test log](TEST_LOG.md#prompt-14) and the [known issues register](KNOWN_ISSUES.md).
 - **Hosted verification:** No migration or connection attempted against Supabase; hosted configuration was not supplied.
