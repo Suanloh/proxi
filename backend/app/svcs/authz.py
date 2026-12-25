@@ -13,6 +13,7 @@ from .access import AccessRecordNotFound, AgentAccessService, CapabilityDenied, 
 from .approvals import ActionApprovals, ApprovalClaim
 from .identity import AgentIdentityService, AgentNotFound, OwnerNotAuthorized
 from .trust import DynamicTrust
+from .integrations import MCP_FLIGHT
 from .policy_checks import (
     ApplicablePolicy, PolicyRetrieval, action_granted, attributes_allow, needs_approval, resource_allows, role_allows,
 )
@@ -159,8 +160,9 @@ class AuthorizationEngine:
             return block(Reason.CONDITIONS_NOT_MET, candidates[0])
         if self._trust is not None and self._trust.allows(request.model_copy(deep=True), context.copy()) is not True:
             return block(Reason.TRUST_RESTRICTED, grants[0])
-        gates = [policy for policy in scoped
-                 if needs_approval(policy, request) and attributes_allow(policy, capability_id, context)]
+        gates = (grants if request.action == MCP_FLIGHT.action else
+             [policy for policy in scoped
+              if needs_approval(policy, request) and attributes_allow(policy, capability_id, context)])
         versions = tuple(policy.match.version_id for policy in gates)
         if _claim is not None:
             if (not gates or versions != _claim.policy_version_ids or agent.owner_id != _claim.reviewer_id

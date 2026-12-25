@@ -6,6 +6,8 @@ The API suppresses raw exception details in responses. Application startup/error
 
 Agent identity management is disabled by default. Its [local development opt-in](DEVELOPMENT.md#agent-identity-api-local-development-only) binds a backend-only bearer secret to one active application user and restricts reads and writes to that user's agents. It is not production user authentication. Never provide that secret to agents or expose this boundary beyond loopback.
 
+Dashboard sign-in also requires a separate randomly generated 32-byte local code. Reachability of the dashboard alone no longer grants owner access. The backend owner bearer stays server-side; the browser receives a signed HttpOnly, SameSite Strict cookie. This does not protect against a compromised local machine, stolen cookie, or exposing the service externally.
+
 Registration allocates a server-generated ID; possession of that ID is not proof of agent identity. Agent access uses an HS256 JWT (RFC 7519), signed and verified by PyJWT with a server-pinned algorithm, issuer `proxi`, and audience `proxi-agent-access`. The claims `sub`, `sid`, and `jti` bind the token to its agent, session, and credential record; `iat` and `exp` bound its lifetime. Only an identifier and revocation/expiry metadata are stored, not the bearer token. Treat both bearer tokens and signing keys as secrets; never put them in URLs, logs, or frontend configuration.
 
 The prerequisite gate verifies the credential and requires an active owner, agent and session plus an unexpired, unrevoked capability with the exact requested scope. A successful check does not authorize or execute anything. The [authorization engine](#authorization-and-enforcement) revalidates the prerequisites and applies policies separately.
@@ -28,7 +30,7 @@ The first failing check determines the reason. Policy ID order breaks ties for d
 
 The controller accepts only explicitly registered integration/action adapters. Before synchronous dispatch it evaluates again in a fresh transaction, calls the required decision recorder, and holds the agent row lock through dispatch. Agent, session, credential, capability, and policy lifecycle mutations share that lock; policy mutations that change active authority take it before the policy lock. The recorder must be synchronous, must not re-enter these mutations, and must not log credentials or raw parameters. If recording fails, dispatch does not start. The controller accepts an injected recorder. The browser API uses transaction-scoped decision and execution events for persistent audit history; it has no independent pre-dispatch audit sink.
 
-Adapters must execute the exact authorized action and resource, validate action-specific parameters, and finish without scheduling deferred work. A `HOLD`, `BLOCK`, or missing adapter does not dispatch. The [browser endpoint](API.md#controlled-browser) dispatches only navigation and reading; the [check endpoint](API.md#authorization-check) never dispatches. The [MCP and local-agent endpoints](API.md#controlled-mcp-and-local-agent-tools) can dispatch only their built-in catalog lookups, and only when explicitly enabled. No generic MCP executor is registered.
+Adapters must execute the exact authorized action and resource, validate action-specific parameters, and finish without scheduling deferred work. A `HOLD`, `BLOCK`, or missing adapter does not dispatch. The [browser endpoint](API.md#controlled-browser) dispatches only navigation and reading; the [check endpoint](API.md#authorization-check) never dispatches. The [MCP and local-agent endpoints](API.md#controlled-mcp-and-local-agent-tools) dispatch only explicit built-in tools when enabled. No generic MCP executor is registered.
 
 ### Controlled browser boundary
 
@@ -42,7 +44,9 @@ The Chrome companion is not an enforcement layer. It displays backend browser ev
 
 ### Controlled MCP and local-agent boundary
 
-The gateway calls one built-in read-only MCP tool over an in-process Python MCP SDK connection. The local adapter exposes only the registered catalog lookup. Both are disabled by default. Trusted server code fixes the integration identity, tool name, normalized action, and exact resource scope. Tool descriptions and other server-provided metadata do not grant authority.
+The gateway calls built-in catalog and flight-simulation tools over an in-process Python MCP SDK connection. The local adapter exposes only the registered catalog lookup. Each tool is disabled by default. Trusted server code fixes integration identity, tool name, normalized action, and exact scope. Tool descriptions and other server-provided metadata do not grant authority.
+
+The [flight demo](DEVELOPMENT.md#flight-chat-demo) performs no external egress and accepts no passenger or payment data. Its exact itinerary always requires owner approval, even under an ordinary allow policy. The frontend uses a short-lived, session-bound agent bearer server-side and resumes from the stored owner-scoped request. A retry still goes through backend approval consumption and fresh authorization.
 
 Dispatch requires a signed credential bound to the agent and session, a matching capability when required, and central authorization. A hold requires owner approval; revocation and revalidation use the same enforcement path as the browser. Audit events identify the fixed tool by its action and record the agent, session, and outcome without storing credentials, tool output, or arbitrary arguments. The built-in adapters accept no shell commands, file paths, or upstream connection settings.
 

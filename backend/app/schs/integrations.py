@@ -26,8 +26,18 @@ class CatalogResult(BaseModel):
     category: Literal["demo"]
 
 
+class FlightResult(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    status: Literal["simulated"]
+    flight: Literal["PX 172"]
+    origin: Literal["KUL"]
+    destination: Literal["NRT"]
+    fare_myr: Literal[1290]
+
+
 class ToolResponse(BaseModel):
     decision: Decision
     executed: bool
     approval_id: UUID | None = None
-    result: CatalogResult | None = None
+    result: CatalogResult | FlightResult | None = None

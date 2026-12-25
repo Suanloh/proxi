@@ -1,10 +1,15 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/features/dashboard/actions";
 import { Navigation } from "@/features/dashboard/navigation";
 
 export function AppShell({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
-  const brand = <div className="flex items-center gap-3"><span aria-hidden className="grid size-8 place-items-center rounded-md border border-border text-sm font-bold">[P]</span><span className="text-sm font-semibold tracking-[.23em]">PROXI</span></div>;
+  const [expanded, setExpanded] = useState(false);
+  const toggleLabel = expanded ? "Collapse sidebar" : "Expand sidebar";
+  const mark = <span aria-hidden className="shrink-0 text-2xl leading-none font-bold">{signedIn && !expanded ? "|<|" : "|>|"}</span>;
+  const brand = <div className="flex items-center gap-3">{mark}<span className="text-sm font-semibold">PROXI</span></div>;
   return (
     <>
       <a
@@ -14,17 +19,22 @@ export function AppShell({ children, signedIn }: { children: ReactNode; signedIn
         Skip to content
       </a>
       {!signedIn && <header className="border-b border-border bg-card px-4 py-3 sm:px-6">{brand}</header>}
-      <div className={`mx-auto max-w-[100rem] ${signedIn ? "lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]" : ""}`}>
-        {signedIn && <aside className="flex flex-col gap-4 border-b border-border bg-card p-4 lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:border-r lg:border-b-0">
-          <header>{brand}</header>
-          <div className="min-h-0 flex-1 lg:overflow-y-auto lg:p-1">
-            <p className="mb-2 px-2 text-xs uppercase tracking-widest"><span aria-hidden>:: </span>Owner workspace</p>
-            <Navigation />
-          </div>
-          <footer className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs">
-            <span><span aria-hidden>[&gt;] </span>Owner</span>
-            <form action={signOut}><Button variant="ghost" size="sm">Sign out</Button></form>
-          </footer>
+      <div className={`mx-auto max-w-[100rem] ${signedIn ? `lg:grid ${expanded ? "lg:grid-cols-[13rem_minmax(0,1fr)]" : "lg:grid-cols-[7.5rem_minmax(0,1fr)]"}` : ""}`}>
+        {signedIn && <aside className={`relative z-10 flex flex-wrap items-center gap-1 border-b border-border bg-card p-2 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:self-start lg:border-r lg:border-b-0 ${expanded ? "lg:items-stretch lg:overflow-y-auto" : ""}`}>
+          <header className="shrink-0">
+            <Button type="button" aria-label={`PROXI: ${toggleLabel}`} aria-expanded={expanded} aria-controls="control-plane-nav"
+              title={toggleLabel} variant="ghost" size="sm"
+              className="terminal-hover h-9 justify-start gap-1 border border-transparent px-1"
+              onClick={() => setExpanded((open) => !open)}>
+              {mark}<span className="text-sm font-semibold">PROXI</span>
+            </Button>
+          </header>
+          <Navigation expanded={expanded} />
+          <form action={signOut} className="ms-auto lg:ms-0 lg:mt-auto">
+            <Button aria-label="Sign out" variant="ghost" className={`terminal-hover relative h-9 border border-transparent ${expanded ? "lg:w-full lg:justify-start" : "terminal-tool w-9 px-0"}`}>
+              <span aria-hidden>[&gt;]</span><span aria-hidden className={expanded ? undefined : "terminal-tooltip"}>Sign out</span>
+            </Button>
+          </form>
         </aside>}
         <main id="main-content" tabIndex={-1} className="min-w-0 space-y-4 px-4 py-6 sm:px-6 lg:p-8">
           {children}

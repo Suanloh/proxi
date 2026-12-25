@@ -83,11 +83,12 @@ See [local setup](DEVELOPMENT.md#proxi-browser-and-chrome-companion).
 | `POST` route | Agent type | Policy and capability action |
 | --- | --- | --- |
 | `/api/v1/mcp/servers/catalog/tools/lookup` | `mcp` | `mcp.catalog.lookup` |
+| `/api/v1/mcp/servers/flight-demo/tools/simulate-booking` | `mcp` | `mcp.flight.simulate_booking` |
 | `/api/v1/local-agent/tools/catalog-lookup` | `local` | `local.catalog.lookup` |
 
-Both routes require an agent bearer credential bound to the supplied `agent_id` and `session_id`. The JSON body contains `request_id`, `agent_id`, `session_id` (UUIDs), a timezone-aware `timestamp`, and `resource`; `task_id` and `capability_id` are optional UUID fields. Supply the matching capability when required. Extra fields are rejected. The route fixes the tool identity and permits only the exact resource `catalog:proxi`.
+These routes require an agent bearer credential bound to the supplied `agent_id` and `session_id`. The JSON body contains `request_id`, `agent_id`, `session_id` (UUIDs), a timezone-aware `timestamp`, and `resource`; `task_id` and `capability_id` are optional UUID fields in the schema. Supply the matching task and capability for the flight demo. Extra fields are rejected. The route fixes tool identity and exact resource: `catalog:proxi` for catalog tools, or `flight-demo:KUL-NRT:PX172:MYR1290` for the opt-in flight demo.
 
-The response contains `decision`, `executed`, `approval_id`, and `result`. A block or hold does not execute the tool. An approval applies only to an exact retry under [the same rules as other actions](#action-approvals). Successful execution returns `result: {"entry":"proxi","category":"demo"}`. An adapter failure returns a generic `502`; upstream error text is not returned.
+The response contains `decision`, `executed`, `approval_id`, and `result`. A block or hold does not execute the tool. An approval applies only to an exact retry under [the same rules as other actions](#action-approvals). The flight tool requires action approval even under an ordinary allow policy. Its result is `{"status":"simulated","flight":"PX 172","origin":"KUL","destination":"NRT","fare_myr":1290}`. The catalog result is `{"entry":"proxi","category":"demo"}`. An adapter failure returns a generic `502`; upstream error text is not returned.
 
 These are PROXI HTTP routes, not a generic MCP protocol endpoint. Tool registration, enablement, disablement, and inspection are trusted backend operations, not agent-facing APIs.
 

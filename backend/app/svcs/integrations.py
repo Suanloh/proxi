@@ -6,7 +6,7 @@ from typing import Protocol
 
 from ..models.records import AgentType
 from ..schs.authz import ActionRequest, Reason
-from ..schs.integrations import CatalogResult
+from ..schs.integrations import CatalogResult, FlightResult
 
 
 @dataclass(frozen=True)
@@ -23,11 +23,13 @@ MCP_CATALOG = ToolSpec(AgentType.MCP, "catalog", "lookup", "mcp.catalog.lookup",
                        "/mcp/servers/catalog/tools/lookup")
 LOCAL_CATALOG = ToolSpec(AgentType.LOCAL, "local-agent", "catalog-lookup", "local.catalog.lookup", "catalog:proxi",
                          "/local-agent/tools/catalog-lookup")
-SUPPORTED_TOOLS = (MCP_CATALOG, LOCAL_CATALOG)
+MCP_FLIGHT = ToolSpec(AgentType.MCP, "flight-demo", "simulate-booking", "mcp.flight.simulate_booking",
+                      "flight-demo:KUL-NRT:PX172:MYR1290", "/mcp/servers/flight-demo/tools/simulate-booking")
+SUPPORTED_TOOLS = (MCP_CATALOG, LOCAL_CATALOG, MCP_FLIGHT)
 
 
 class ToolAdapter(Protocol):
-    def execute(self, request: ActionRequest) -> CatalogResult: ...
+    def execute(self, request: ActionRequest) -> CatalogResult | FlightResult: ...
 
 
 class IntegrationExecutionError(RuntimeError):

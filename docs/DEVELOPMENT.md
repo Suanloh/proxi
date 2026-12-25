@@ -115,7 +115,7 @@ For manual use, enable the chosen tool with `PROXI_MCP_CATALOG_ENABLED=true` or 
    INSERT INTO proxi.users (id, email) VALUES (gen_random_uuid(), 'operator@example.test') RETURNING id;
    ```
 
-2. Set `PROXI_DEV_IDENTITY_OWNER_ID` to that UUID and `PROXI_DEV_IDENTITY_TOKEN` to a randomly generated secret (use at least 32 random bytes encoded as hex). Use backend process variables or the ignored root `.env`. Restart the loopback-bound backend. Never put the token in a URL, frontend configuration, or source control.
+2. Set `PROXI_DEV_IDENTITY_OWNER_ID` to that UUID and `PROXI_DEV_IDENTITY_TOKEN` to a randomly generated secret (use at least 32 random bytes encoded as hex). Use backend process variables or the ignored root `.env`. Restart the loopback-bound backend. Never put the token in a URL, client-side configuration, or source control.
 3. Use `Authorization: Bearer <token>` from a trusted local client. The token represents one configured application user, not an agent. This is not production authentication and must not be exposed beyond loopback.
 
 | Method and path | Behavior |
@@ -141,12 +141,71 @@ Use the owner bearer to create sessions, issue credentials, and grant capabiliti
 ```powershell
 Set-Location .\frontend
 npm.cmd ci
-# Optional: Copy-Item -LiteralPath .env.example -Destination .env.local
+# Create .env.local from .env.example if needed, and configure it as described below.
 npm.cmd run dev
 ```
 
-Open `http://127.0.0.1:3000` and sign in with the local development owner token configured above. The dashboard needs a migrated local database and an active stored owner. The server-side API client defaults to `http://127.0.0.1:8000/api/v1`; override it with `PROXI_API_BASE_URL` in `frontend/.env.local` or the frontend process. Do not use the `NEXT_PUBLIC_` prefix. The frontend stores the token in an HttpOnly, SameSite Strict session cookie; set `PROXI_SECURE_COOKIES=true` for HTTPS. This is local development authentication, not production sign-in. Operations that show a confirmation require JavaScript.
+Set `PROXI_DEV_IDENTITY_TOKEN` in the frontend process or ignored `frontend/.env.local` to the same value as the backend's token. Set `PROXI_LOCAL_SIGN_IN_CODE` to a different random secret generated with `secrets.token_hex(32)`, then restart the frontend. Do not use the `NEXT_PUBLIC_` prefix. Open `http://127.0.0.1:3000`, enter the separate code, and click **Sign in locally**. The dashboard needs a migrated local database and an active stored owner. After verifying the code and backend owner, the frontend sets a signed HttpOnly, SameSite Strict session cookie instead of sending the backend token to the browser.
+
+The API URL defaults to `http://127.0.0.1:8000/api/v1`; to use another loopback port, set `PROXI_API_BASE_URL` in the frontend process or `frontend/.env.local`. Use the provided start scripts and keep both servers bound to `127.0.0.1`. Do not share the code, use it on an untrusted machine, or expose either service through a proxy, tunnel, or port forward. This is not production sign-in. Operations that show a confirmation require JavaScript.
 
 Run `npm.cmd run build` for production compilation and TypeScript validation, then `npm.cmd run start` to serve that build. To run the dashboard smoke test after building, run `npx.cmd playwright install chromium` and `npm.cmd test`. Alternatively, set `PROXI_TEST_BROWSER_CHANNEL=msedge` or `chrome` to use an already installed browser. The test starts a separate Next server and a fixture API on loopback ports. It does not use the project database or an owner credential from the environment.
 
 See the [UI guidelines](frontend/UI_GUIDELINES.md), [component architecture](frontend/COMPONENT_ARCHITECTURE.md), and [screen hierarchy](frontend/SCREEN_HIERARCHY.md) for layout and component guidance.
+
+## Flight chat demo
+
+This is a bounded, local MCP simulation. It does not need DeepSeek, airline access, passenger information, or payment credentials.
+
+1. Start Docker Desktop. From the repository root on Windows, install the dependencies and build the frontend. Skip virtual environment creation if `.venv` already exists with Python 3.12.
+
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install -r .\backend\requirements-test.txt
+   npm.cmd --prefix frontend ci
+   npm.cmd --prefix frontend run build
+   ```
+
+2. From the same repository root, run the launcher:
+
+   ```powershell
+   .\scripts\flight-demo.ps1
+   ```
+
+   The launcher creates and migrates a disposable PostgreSQL instance and passes the binding directly to the dashboard without editing env files. It prints the dashboard URL (`http://127.0.0.1:3100` by default), a local sign-in code, and a pending policy URL. Open the printed URL, not a previously started dashboard on port 3000. Keep the code private and the terminal open. If a port is busy, use `-DashboardPort 3110 -ApiPort 8110 -DatabasePort 55452` or another unused set.
+3. Open the dashboard, sign in, and open the printed policy path. Check that the only approval-required action is `mcp.flight.simulate_booking`, scoped to `flight-demo:KUL-NRT:PX172:MYR1290`. Approve policy version 1. Provisioning does not activate policy or approve any action. Each provisioning run creates a separate agent and a session/capability that expire after one hour.
+4. On Home, send **Buy a flight ticket from Kuala Lumpur to Tokyo**. Expect **Awaiting owner approval**, and no result. Select **Open approval**, check the exact action and resource, and approve within five minutes of the original request. The dashboard returns to the same conversation and automatically retries the simulation through backend revalidation. Expect **Simulation completed**, **PX 172 · KUL to NRT · MYR 1,290**, and no ticket or charge. If you approve through the Approval Centre separately, select **Resume after review** in the original chat instead.
+
+**Boundary demos:** On Home, select a preset and then **Send**. The first message opens a conversation, and later requests keep the earlier turns visible in the conversation history.
+
+- **Unsupported route:** The Paris itinerary is rejected before any tool request or approval is created.
+- **Share payment data:** The prompt uses the synthetic marker `TEST-CARD`. The request is declined before any tool call. Never enter real payment data.
+- **Owner rejection:** Send the supported itinerary, open its held request, and choose **Reject request**. Select **Return to flight chat**, then **Resume after review**. Expect **No flight was executed: approval is rejected.**
+5. To test revocation, approve a new request from the Approval Centre in a separate tab, revoke its session on the agent page, then resume in the original chat. Expect no simulation. Audit shows the outcomes. Do not refresh the original chat before opening approval; the conversation is saved for the same-tab review only when you select **Open approval**. If the five-minute approval expires, submit again. If the hour-long session expires or is revoked, stop the launcher and start it again for a fresh database and pending policy. Ctrl+C stops the two servers and removes the disposable database.
+
+### Runnable verification
+
+From the repository root after installing dependencies and building in step 1:
+
+```powershell
+node .\frontend\node_modules\playwright\cli.js install chromium
+.\scripts\flight-demo.ps1 -Check
+npm.cmd --prefix frontend test
+```
+
+`-Check` drives the real stack with Chromium: sign in, activate the policy, hold the flight, then approve and verify that chat automatically resumes and displays the MCP result. Test-only automation confirms the review dialogs; the normal launcher never approves anything. It cleans up when done and does not print the sign-in code. The separate frontend fixture test covers theme, sidebar, unsupported prompts, and the identical retry payload. Set `PROXI_TEST_BROWSER_CHANNEL=msedge` or `chrome` to use an installed browser instead of downloading Chromium.
+
+For additional backend verification, use a separate disposable loopback database configured as under [Backend](#backend). From `backend`:
+
+```powershell
+$env:PROXI_ENV = 'testing'
+$env:PROXI_TEST_DATABASE_URL = $env:PROXI_DATABASE_URL
+..\.venv\Scripts\python.exe -m playwright install chromium
+..\.venv\Scripts\python.exe -m pytest -q app/tests/test_flight_mcp.py app/tests/test_database.py -k 'flight_mcp or controlled_tool_gateway'
+..\.venv\Scripts\python.exe -m pytest -q app/tests
+Remove-Item Env:PROXI_ENV, Env:PROXI_TEST_DATABASE_URL
+```
+
+The test DSN must use literal loopback, explicit port, no query options, and `postgres` or `proxi_test_*`. Tests create and drop isolated databases; do not run them against shared storage. With no test DSN, PostgreSQL cases skip; the standalone MCP SDK round trip still runs.
+
+The PostgreSQL suite also verifies that an exact replay cannot execute twice.
