@@ -37,7 +37,7 @@ Decide what your AI agents may do, review what they ask for, and keep an audit t
 
 ## Overview
 
-AI agents can browse, call tools, and act on your behalf, but they should not hold unlimited authority. **PROXI** is a local enforcement service and owner dashboard that sits between an agent and the actions it wants to take.
+AI agents can browse, call tools, and act on your behalf, but they should not hold unlimited authority. **PROXI** , which inspired by proxies that sit between browsers and websites, is a local enforcement service and owner dashboard that sits between an agent and the actions it wants to take.
 
 Every request passes through the same pipeline. PROXI verifies the agent's identity and session, checks the exact action and resource against the owner's policy, and returns one of three decisions:
 
